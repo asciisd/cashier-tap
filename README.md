@@ -107,9 +107,19 @@ Both `tap/receipt` and `tap/webhook` must be excluded from CSRF protection. In L
 
 ## AI guidelines
 
-This package ships [Laravel Boost](https://laravel.com/docs/13.x/boost) AI guidelines and a
-`cashier-tap-development` agent skill. If your application uses Boost, run `php artisan boost:install` (or
-`php artisan boost:update --discover`) and they will be picked up automatically.
+This package ships [Laravel Boost](https://laravel.com/docs/13.x/boost) AI guidelines plus two agent skills:
+
+| Skill | Use for |
+| --- | --- |
+| `cashier-tap-development` | Using this package: billable models, charges, refunds, invoices, receipts, webhooks |
+| `tap-payments-api` | The underlying [Tap REST API](https://developers.tap.company/reference/api-endpoint): endpoints, request/response fields, statuses, response codes, webhook hashstring verification, sandbox test data |
+
+If your application uses Boost, run `php artisan boost:install` (or `php artisan boost:update --discover`) and
+they will be picked up automatically.
+
+When working on this repository, the same skills are exposed to Copilot, Claude Code, and Cursor through
+`.github/skills/`, `.claude/skills/`, and `.cursor/skills/`, which symlink to `resources/boost/skills/`.
+Edit the files under `resources/boost/skills/` only.
 
 ## Test cards
 

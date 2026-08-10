@@ -15,6 +15,8 @@ Cashier Tap wraps the `asciisd/tap-php` SDK. Everything is exposed through the `
 
 Requirements: PHP 8.3+, Laravel 11/12/13, `ext-intl`.
 
+For the underlying Tap REST API — raw endpoints, request/response fields, statuses, response codes, webhook hashstring verification, and sandbox test data — use the `tap-payments-api` skill.
+
 ## Setup
 
 1. `composer require asciisd/cashier-tap`
