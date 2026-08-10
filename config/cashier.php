@@ -47,14 +47,13 @@ return [
     |--------------------------------------------------------------------------
     |
     | Your Tap webhook secret is used to prevent unauthorized requests to
-    | your Tap webhook handling controllers. The tolerance setting will
-    | check the drift between the current time and the signed request's.
+    | your Tap webhook handling controllers. Tap signs notifications with
+    | your secret API key, so this is the same value as TAP_API_KEY.
     |
     */
 
     'webhook' => [
         'secret' => env('TAP_WEBHOOK_SECRET'),
-        'tolerance' => env('TAP_WEBHOOK_TOLERANCE', 300)
     ],
 
     'redirect_url' => env('CASHIER_REDIRECT_URL', '/tap/receipt'),
