@@ -2,9 +2,11 @@
 
 namespace Asciisd\Cashier;
 
-use Asciisd\Cashier\Contracts\Billable;
 use Asciisd\Cashier\Traits\ManagesAppDetails;
 use Asciisd\Cashier\Traits\ManagesSupportOptions;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Money\Currencies\ISOCurrencies;
 use Money\Currency;
 use Money\Formatter\IntlMoneyFormatter;
@@ -29,7 +31,7 @@ class Cashier
     /**
      * The custom currency formatter.
      *
-     * @var callable
+     * @var callable|null
      */
     protected static $formatCurrencyUsing;
 
@@ -47,7 +49,6 @@ class Cashier
      * The default customer model class name.
      */
     public static string $customerModel = 'App\\Models\\User';
-
 
     /**
      * Get the default Tap API options.
@@ -90,41 +91,84 @@ class Cashier
 
     /**
      * Format the given amount into a displayable currency.
+     *
+     * The amount is expected in major units, the way Tap returns it (10.5 is
+     * ten and a half). The multiplier used to convert it into the minor units
+     * required by moneyphp is derived from the currency itself, so three
+     * decimal currencies such as KWD, BHD, OMR and JOD are handled correctly.
      */
-    public static function formatAmount(int $amount, ?string $currency = null, int $multiply_by = 100): string
+    public static function formatAmount(int|float $amount, ?string $currency = null, ?int $multiplyBy = null): string
     {
+        $currency = strtoupper($currency ?: config('cashier.currency') ?: 'USD');
+
         if (static::$formatCurrencyUsing) {
             return call_user_func(static::$formatCurrencyUsing, $amount, $currency);
         }
 
-        $money = new Money($amount * $multiply_by, new Currency(strtoupper($currency ?? config('cashier.currency'))));
+        $currencies = new ISOCurrencies;
+        $currency = new Currency($currency);
 
-        $numberFormatter = new NumberFormatter(config('cashier.currency_locale'), NumberFormatter::CURRENCY);
-        $moneyFormatter = new IntlMoneyFormatter($numberFormatter, new ISOCurrencies());
+        $multiplyBy ??= $currencies->contains($currency)
+            ? 10 ** $currencies->subunitFor($currency)
+            : 100;
 
-        return $moneyFormatter->format($money);
+        $money = new Money((int) round($amount * $multiplyBy), $currency);
+
+        $numberFormatter = new NumberFormatter(
+            config('cashier.currency_locale') ?: 'en', NumberFormatter::CURRENCY
+        );
+
+        return (new IntlMoneyFormatter($numberFormatter, $currencies))->format($money);
     }
 
     /**
-     * generate receipt link to show the charge receipt on web
+     * Get the fully qualified URL Tap should redirect the customer back to.
      */
-    public static function receipt($receipt_id): string
+    public static function redirectUrl(): string
     {
-        return config('cashier.redirect_url').'?tap_id='.$receipt_id;
+        $url = config('cashier.redirect_url') ?: '/tap/receipt';
+
+        if (Str::startsWith($url, ['http://', 'https://'])) {
+            return $url;
+        }
+
+        return url($url, secure: true);
     }
 
     /**
-     * Get the billable entity instance by Stripe ID.
+     * Get the fully qualified URL Tap should post webhook notifications to.
      */
-    public static function findBillable(string $tapId): ?Billable
+    public static function webhookUrl(): string
     {
-        if ($tapId == null) {
+        $path = Route::has('cashier.webhook')
+            ? route('cashier.webhook', absolute: false)
+            : '/'.trim((string) config('cashier.path', 'tap'), '/').'/webhook';
+
+        return url($path, secure: true);
+    }
+
+    /**
+     * Generate a receipt link to show the charge receipt on the web.
+     */
+    public static function receipt(string $receiptId): string
+    {
+        $url = static::redirectUrl();
+
+        return $url.(str_contains($url, '?') ? '&' : '?').'tap_id='.urlencode($receiptId);
+    }
+
+    /**
+     * Get the billable entity instance by Tap ID.
+     */
+    public static function findBillable(?string $tapId): ?Model
+    {
+        if (empty($tapId)) {
             return null;
         }
 
         $model = static::$customerModel;
 
-        return (new $model)->where('tap_id', $tapId)->first();
+        return (new $model)->newQuery()->where('tap_id', $tapId)->first();
     }
 
     /**

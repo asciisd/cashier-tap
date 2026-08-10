@@ -2,12 +2,13 @@
 
 namespace Asciisd\Cashier\Concerns;
 
+use Asciisd\Cashier\Cashier;
 use Asciisd\Cashier\Exceptions\InvalidCustomer;
 use Asciisd\Cashier\Exceptions\PaymentActionRequired;
 use Asciisd\Cashier\Exceptions\PaymentFailure;
 use Asciisd\Cashier\Payment;
+use Illuminate\Support\Str;
 use Tap\Charge;
-use Tap\Customer;
 use Tap\Refund;
 use Tap\TapObject;
 
@@ -16,40 +17,43 @@ trait PerformsCharges
     /**
      * Make a "one off" charge on the customer for the given amount.
      *
-     * allowed payment methods is ['src_kw.knet', 'src_all', 'src_card']
+     * The amount is expressed in major units, the way Tap expects it: 10.5 is
+     * ten and a half. Allowed payment methods include 'src_kw.knet',
+     * 'src_all', 'src_card' and single use token identifiers.
      *
-     * @param int $amount
-     * @param string $paymentMethod
-     * @param array $options
-     * @return Payment
+     * Anything passed through $options wins over the defaults applied here,
+     * apart from the amount, source and customer which are derived from the
+     * arguments and the billable model itself.
      *
      * @throws PaymentActionRequired
      * @throws PaymentFailure
      * @throws InvalidCustomer
      */
-    public function charge(int $amount, string $paymentMethod, array $options = []): Payment
+    public function charge(int|float $amount, string $paymentMethod, array $options = []): Payment
     {
-        $options = array_merge([
-            'currency' => $this->preferredCurrency(),
-        ], $options);
-
-        $options['amount'] = $amount;
-        $options['source'] = ['id' => $paymentMethod];
-
         if (! $this->hasTapId()) {
             $this->createAsTapCustomer();
         }
 
-        $options['reference'] = ['transaction' => rand()];
-        $options['customer'] = ['id' => $this->tap_id];
-        $options['redirect'] = ['url' => url(config('cashier.redirect_url'), secure: true)];
+        $defaults = [
+            'currency' => $this->preferredCurrency(),
+            'reference' => ['transaction' => (string) Str::uuid()],
+            'redirect' => ['url' => Cashier::redirectUrl()],
+        ];
 
+        // Tap only notifies us out of band when a post URL is present, but an
+        // unverified endpoint would accept forged notifications, so the URL is
+        // only sent once a webhook secret has been configured.
         if (config('cashier.webhook.secret')) {
-            $options['post'] = ['url' => url('/tap/webhook', secure: true)];
+            $defaults['post'] = ['url' => Cashier::webhookUrl()];
         }
 
         $payment = new Payment(
-            Charge::create($options, $this->tapOptions())
+            Charge::create(array_merge($defaults, $options, [
+                'amount' => $amount,
+                'source' => ['id' => $paymentMethod],
+                'customer' => ['id' => $this->tap_id],
+            ]), $this->tapOptions())
         );
 
         $payment->validate();
@@ -60,14 +64,12 @@ trait PerformsCharges
     /**
      * Refund a customer for a charge.
      *
-     * @param string $charge
-     * @param array $options
-     * @return array|Customer|Refund|TapObject
+     * @return array|Refund|TapObject
      */
-    public function refund(string $charge, array $options = []): TapObject|array|Customer|Refund
+    public function refund(string $charge, array $options = []): TapObject|array|Refund
     {
         return Refund::create(
-            ['charge_id' => $charge] + $options,
+            array_merge($options, ['charge_id' => $charge]),
             $this->tapOptions()
         );
     }

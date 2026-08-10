@@ -1,25 +1,24 @@
 <?php
 
-
 namespace Asciisd\Cashier\Concerns;
 
-
-use Tap\Customer as TapCustomer;
+use Asciisd\Cashier\Exceptions\InvalidCustomer;
+use Tap\TapObject;
 
 trait ManagesPaymentMethods
 {
     /**
      * Determines if the customer currently has a payment method.
-     *
-     * @return bool
      */
     public function hasPaymentMethod(): bool
     {
-        return (bool)$this->card_brand;
+        return (bool) $this->card_brand;
     }
 
     /**
      * Get the default payment method for the entity.
+     *
+     * @throws InvalidCustomer
      */
     public function defaultPaymentMethod(): ?string
     {
@@ -27,15 +26,13 @@ trait ManagesPaymentMethods
             return null;
         }
 
-        $customer = TapCustomer::retrieve([
-            'id' => $this->tap_id,
-        ], $this->tapOptions());
+        $metadata = $this->asTapCustomer()->metadata;
 
-        if ($customer->metadata['default_payment_method']) {
-            return $customer->metadata['default_payment_method'];
-        }
+        $default = $metadata instanceof TapObject
+            ? ($metadata['default_payment_method'] ?? null)
+            : (is_array($metadata) ? ($metadata['default_payment_method'] ?? null) : null);
 
-        // If we can't find a payment method, try to return a legacy source...
-        return 'src_card';
+        // If we can't find a payment method, fall back to Tap's generic card source...
+        return $default ?: 'src_card';
     }
 }

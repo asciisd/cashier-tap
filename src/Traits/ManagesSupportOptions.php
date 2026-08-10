@@ -1,15 +1,13 @@
 <?php
 
-
 namespace Asciisd\Cashier\Traits;
-
 
 trait ManagesSupportOptions
 {
     /**
      * The e-mail address where customer support e-mails should be sent.
      */
-    public static string $sendsSupportEmailsTo;
+    public static ?string $sendsSupportEmailsTo = null;
 
     /**
      * Determine if a support address has been configured.
@@ -22,7 +20,7 @@ trait ManagesSupportOptions
     /**
      * Get the e-mail address to send customer support e-mails to.
      */
-    public static function supportAddress(): string
+    public static function supportAddress(): ?string
     {
         return static::$sendsSupportEmailsTo;
     }
@@ -30,7 +28,7 @@ trait ManagesSupportOptions
     /**
      * Set the e-mail address to send customer support e-mails to.
      */
-    public static function sendSupportEmailsTo(string $address): void
+    public static function sendSupportEmailsTo(?string $address): void
     {
         static::$sendsSupportEmailsTo = $address;
     }

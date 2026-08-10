@@ -96,7 +96,7 @@
                     </tr>
                     <tr>
                         <td style="text-align: left">Invoice number</td>
-                        <td style="text-align: right"><strong>{{ $invoice->reference->id }}</strong></td>
+                        <td style="text-align: right"><strong>{{ $invoice->reference() }}</strong></td>
                     </tr>
                     <tr>
                         <td style="text-align: left">Date paid</td>
@@ -113,8 +113,8 @@
         <tr>
             <td>
                 <br><strong>Paid by</strong><br>
-                {{ $owner->name }}<br>
-                {{ $owner->email }}<br>
+                {{ $owner?->name }}<br>
+                {{ $owner?->email }}<br>
             </td>
         </tr>
         <tr style="font-size: 24px;" height="66">

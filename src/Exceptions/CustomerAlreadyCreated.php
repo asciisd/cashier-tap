@@ -9,13 +9,10 @@ class CustomerAlreadyCreated extends Exception
 {
     /**
      * Create a new CustomerAlreadyCreated instance.
-     *
-     * @param Model $owner
-     * @return static
      */
-    public static function exists($owner)
+    public static function exists(Model $owner): static
     {
-        return new static(class_basename($owner)." is already a Tap customer with ID {$owner->tap_id}.");
+        return new static(class_basename($owner)." is already a Tap customer with ID {$owner->getAttribute('tap_id')}.");
     }
 }
 

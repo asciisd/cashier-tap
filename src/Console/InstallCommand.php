@@ -24,10 +24,8 @@ class InstallCommand extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return void
      */
-    public function handle()
+    public function handle(): int
     {
         $this->comment('Publishing Cashier Service Provider...');
         $this->callSilent('vendor:publish', ['--tag' => 'cashier-provider']);
@@ -38,28 +36,40 @@ class InstallCommand extends Command
         $this->comment('Publishing Cashier Configuration...');
         $this->callSilent('vendor:publish', ['--tag' => 'cashier-config']);
 
-        $this->registerCashierServiceProvider();
+        if (! $this->registerCashierServiceProvider()) {
+            return self::FAILURE;
+        }
 
         $this->info('Cashier scaffolding installed successfully.');
+
+        return self::SUCCESS;
     }
 
     /**
      * Register the Cashier service provider with the application.
-     *
-     * @return void
      */
-    protected function registerCashierServiceProvider()
+    protected function registerCashierServiceProvider(): bool
     {
+        $path = app_path('Providers/CashierServiceProvider.php');
+
+        if (! file_exists($path)) {
+            $this->error("Unable to locate [{$path}]. Publish the 'cashier-provider' tag and try again.");
+
+            return false;
+        }
+
         $namespace = Str::replaceLast('\\', '', $this->laravel->getNamespace());
 
         $provider = $namespace.'\Providers\CashierServiceProvider';
 
-        file_put_contents(app_path('Providers/CashierServiceProvider.php'), str_replace(
-            "namespace App\Providers;",
+        file_put_contents($path, str_replace(
+            'namespace App\Providers;',
             "namespace {$namespace}\Providers;",
-            file_get_contents(app_path('Providers/CashierServiceProvider.php'))
+            file_get_contents($path)
         ));
 
         ServiceProvider::addProviderToBootstrapFile($provider);
+
+        return true;
     }
 }

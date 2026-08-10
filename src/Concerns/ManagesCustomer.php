@@ -182,17 +182,21 @@ trait ManagesCustomer
     /**
      * Apply a coupon to the billable entity.
      *
-     * @param string $coupon
-     * @return void
      * @throws InvalidCustomer
      */
     public function applyCoupon(string $coupon): void
     {
-        $this->assertCustomerExists();
-
         $customer = $this->asTapCustomer();
 
-        $customer->metadata = ['coupon' => $coupon];
+        $metadata = $customer->metadata;
+
+        if ($metadata instanceof TapObject) {
+            $metadata = $metadata->toArray();
+        }
+
+        // Merge so that unrelated metadata, such as the default payment
+        // method, survives the update.
+        $customer->metadata = array_merge((array) $metadata, ['coupon' => $coupon]);
 
         $customer->save();
     }

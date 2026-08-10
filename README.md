@@ -82,7 +82,7 @@ try{
     $payment_method = 'src_card';
     $payment = $user->charge(10, $payment_method);
 
-    $payment->url; // this will return payment link
+    $payment->actionUrl(); // this will return payment link
 } catch(\Asciisd\Cashier\Exceptions\PaymentActionRequired $exception) {
     $payment = $exception->payment;
 }

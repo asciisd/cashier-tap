@@ -2,11 +2,11 @@
 
 namespace Asciisd\Cashier;
 
-use Asciisd\Cashier\Contracts\Billable;
 use Asciisd\Cashier\Exceptions\PaymentActionRequired;
 use Asciisd\Cashier\Exceptions\PaymentFailure;
 use Asciisd\Cashier\Traits\Downloadable;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Tap\Charge;
 use Tap\TapObject;
@@ -16,9 +16,11 @@ class Payment
     use Downloadable;
 
     const array SUCCESS_RESPONSE = ['CAPTURED'];
+
     const array NEED_MORE_ACTION = ['INITIATED'];
+
     const array FAILED_RESPONSE = [
-        'ABANDONED', 'CANCELLED', 'FAILED', 'DECLINED', 'RESTRICTED', 'VOID', 'TIMEDOUT', 'UNKNOWN', 'NOT CAPTURED'
+        'ABANDONED', 'CANCELLED', 'FAILED', 'DECLINED', 'RESTRICTED', 'VOID', 'TIMEDOUT', 'UNKNOWN', 'NOT CAPTURED',
     ];
 
     /**
@@ -35,23 +37,50 @@ class Payment
     }
 
     /**
+     * Read a possibly absent attribute from the underlying charge.
+     *
+     * Tap only returns the parts of a charge that apply to its current state,
+     * so reaching straight through the object graph blows up on, say, a charge
+     * that has not been captured yet.
+     */
+    protected function attribute(string $key, mixed $default = null): mixed
+    {
+        return data_get($this->charge, $key, $default);
+    }
+
+    /**
      * Get the total amount that will be paid.
      */
     public function amount(): string
     {
-        if ($this->currency === 'KWD') {
-            return Cashier::formatAmount($this->rawAmount(), $this->charge->currency, 1000);
-        }
-
-        return Cashier::formatAmount($this->rawAmount(), $this->charge->currency);
+        return Cashier::formatAmount($this->rawAmount(), $this->attribute('currency'));
     }
 
     /**
      * Get the raw total amount that will be paid.
+     *
+     * Tap returns amounts in major units, and three decimal currencies such as
+     * KWD may carry fractions, so this must not be narrowed to an integer.
      */
-    public function rawAmount(): int
+    public function rawAmount(): float
     {
-        return $this->charge->amount;
+        return (float) $this->attribute('amount', 0);
+    }
+
+    /**
+     * Get the currency of the charge.
+     */
+    public function currency(): ?string
+    {
+        return $this->attribute('currency');
+    }
+
+    /**
+     * Get the raw Tap status of the charge.
+     */
+    public function status(): ?string
+    {
+        return $this->attribute('status');
     }
 
     /**
@@ -59,15 +88,15 @@ class Payment
      */
     public function requiresAction(): bool
     {
-        return $this->charge->status === 'INITIATED';
+        return in_array($this->status(), self::NEED_MORE_ACTION, true);
     }
 
     /**
-     * get url of charge action
+     * Get the URL the customer must be redirected to in order to continue.
      */
     public function actionUrl(): string
     {
-        return $this->charge->transaction->url ?? url('/', secure: true);
+        return $this->attribute('transaction.url') ?: url('/', secure: true);
     }
 
     /**
@@ -75,7 +104,7 @@ class Payment
      */
     public function isCancelled(): bool
     {
-        return $this->charge->status === 'CANCELLED';
+        return $this->status() === 'CANCELLED';
     }
 
     /**
@@ -83,7 +112,7 @@ class Payment
      */
     public function isSucceeded(): bool
     {
-        return in_array($this->charge->status, self::SUCCESS_RESPONSE);
+        return in_array($this->status(), self::SUCCESS_RESPONSE, true);
     }
 
     /**
@@ -91,22 +120,42 @@ class Payment
      */
     public function isFailure(): bool
     {
-        return in_array($this->charge->status, self::FAILED_RESPONSE);
+        return in_array($this->status(), self::FAILED_RESPONSE, true);
     }
 
-    public function receiptNo()
+    /**
+     * Get the receipt number of the charge, if Tap has issued one yet.
+     */
+    public function receiptNo(): ?string
     {
-        return $this->charge->receipt->id;
+        return $this->attribute('receipt.id');
     }
 
-    public function last4()
+    /**
+     * Get the merchant reference recorded against the charge.
+     */
+    public function reference(): ?string
     {
-        return $this->charge->card->last_four ?? '0000';
+        return $this->attribute('reference.invoice')
+            ?? $this->attribute('reference.transaction')
+            ?? $this->attribute('reference.order')
+            ?? $this->attribute('id');
     }
 
+    /**
+     * Get the last four digits of the card used for the charge.
+     */
+    public function last4(): string
+    {
+        return $this->attribute('card.last_four') ?: '0000';
+    }
+
+    /**
+     * Get the human readable payment method used for the charge.
+     */
     public function paymentMethod(): string
     {
-        return Str::title($this->charge->source->payment_method ?? 'Card');
+        return Str::title($this->attribute('source.payment_method') ?: 'Card');
     }
 
     public function paymentMethodIcon(): string
@@ -125,19 +174,13 @@ class Payment
 
     public function statusIcon(): string
     {
-        $status = Str::lower($this->charge->status);
-        return url("vendor/cashier/img/invoice/status/{$status}.png");
-    }
+        $status = Str::lower($this->status() ?: 'unknown');
 
-    public function status()
-    {
-        return $this->charge->status;
+        return url("vendor/cashier/img/invoice/status/{$status}.png");
     }
 
     /**
      * Validate if the payment intent was successful and throw an exception if not.
-     *
-     * @return void
      *
      * @throws PaymentActionRequired
      * @throws PaymentFailure
@@ -153,21 +196,18 @@ class Payment
 
     /**
      * Get a Carbon date for the invoice.
-     *
-     * @param null $timezone
-     * @return Carbon
      */
-    public function date($timezone = null): Carbon
+    public function date(?string $timezone = null): Carbon
     {
-        $carbon = Carbon::createFromTimestampMs($this->charge->transaction->created);
+        $created = $this->attribute('transaction.created');
+
+        $carbon = is_null($created) ? Carbon::now() : Carbon::createFromTimestampMs($created);
 
         return $timezone ? $carbon->setTimezone($timezone) : $carbon;
     }
 
     /**
      * The Tap Charge instance.
-     *
-     * @return Charge|TapObject
      */
     public function asTapCharge(): Charge|TapObject
     {
@@ -175,22 +215,17 @@ class Payment
     }
 
     /**
-     * The Tap model instance.
-     *
-     * @return ?Billable
+     * The billable model that owns the charge.
      */
-    public function owner(): ?Billable
+    public function owner(): ?Model
     {
-        return Cashier::findBillable($this->charge->customer->id);
+        return Cashier::findBillable($this->attribute('customer.id'));
     }
 
     /**
      * Dynamically get values from the Tap Charge.
-     *
-     * @param string $key
-     * @return mixed
      */
-    public function __get(string $key)
+    public function __get(string $key): mixed
     {
         return $this->charge->$key;
     }

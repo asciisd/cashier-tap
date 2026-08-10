@@ -202,7 +202,7 @@
                             <td class="Header-icon Target"
                                 style="background-color: {{ $primary_color }};border: 0;border-collapse: collapse;margin: 0;padding: 0;-webkit-font-smoothing: antialiased;-moz-osx-font-smoothing: grayscale;font-size: 0;line-height: 0px;mso-line-height-rule: exactly;background-size: 100% 100%;"
                                 align="center" height="156" valign="bottom" width="96">
-                                <a href="{{ route('home') }}"
+                                <a href="{{ $url ?? url('/') }}"
                                    style="-webkit-font-smoothing: antialiased;-moz-osx-font-smoothing: grayscale;outline: 0;text-decoration: none;">
                                     <img alt="" height="156" width="96"
                                          src="{{ asset('/vendor/cashier/img/invoice/twelve_degree_icon.png') }}"
@@ -751,7 +751,7 @@
                             <td class="Content Footer-legal Font Font--caption Font--mute"
                                 style="border: 0;border-collapse: collapse;margin: 0;padding: 0;-webkit-font-smoothing: antialiased;-moz-osx-font-smoothing: grayscale;width: 472px;font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Ubuntu, sans-serif;mso-line-height-rule: exactly;vertical-align: middle;color: #8898aa;font-size: 12px;line-height: 16px;">
                                 Something wrong with the email? <a class="browser-link"
-                                                                   href="{{ route('cashier.receipt', $payment->id) }}"
+                                                                   href="{{ route('cashier.receipt', ['tap_id' => $payment->id]) }}"
                                                                    style="border: 0; margin: 0; padding: 0; color: #556cd6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Ubuntu, sans-serif; text-decoration: none;"
                                                                    target="_blank" rel="noreferrer"><span
                                         style="border: 0; margin: 0; padding: 0; color: #556cd6; text-decoration: none;">View it in your browser.</span></a>
@@ -775,7 +775,7 @@
                             <td class="Content Footer-legal Font Font--caption Font--mute"
                                 style="border: 0;border-collapse: collapse;margin: 0;padding: 0;-webkit-font-smoothing: antialiased;-moz-osx-font-smoothing: grayscale;width: 472px;font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Ubuntu, sans-serif;mso-line-height-rule: exactly;vertical-align: middle;color: #8898aa;font-size: 12px;line-height: 16px;">
                                 You're receiving this email because you made a payment at
-                                <a href="{{ route('home') }}"
+                                <a href="{{ $url ?? url('/') }}"
                                    style="-webkit-font-smoothing: antialiased;-moz-osx-font-smoothing: grayscale;outline: 0;text-decoration: none;color: #556cd6;"><span
                                         dir="ltr">{{ $vendor }}</span></a>.
                             </td>

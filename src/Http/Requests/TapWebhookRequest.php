@@ -3,17 +3,16 @@
 namespace Asciisd\Cashier\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Class TapWebhookRequest
  *
  * @property string $id
+ * @property string $object
  * @property string $amount
  * @property string $currency
- * @property string $gateway_reference
- * @property string $payment_reference
  * @property string $status
- * @property string $created
  *
  * @package Asciisd\Cashier\Http\Requests
  */
@@ -21,11 +20,12 @@ class TapWebhookRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
+     *
+     * Authenticity is established by the hashstring signature middleware, not
+     * here.
      */
     public function authorize(): bool
     {
-        logger('TapWebhookRequest | authorize', request()->all());
-
         return true;
     }
 
@@ -34,16 +34,19 @@ class TapWebhookRequest extends FormRequest
      */
     public function rules(): array
     {
-        logger('TapWebhookRequest | rules', request()->all());
-
         return [
-            'id' => 'required',
-            'amount' => 'required',
-            'currency' => 'required',
-            'reference.gateway' => 'required',
-            'reference.payment' => 'required',
-            'status' => 'required',
-            'transaction.created' => 'required',
+            'object' => ['required', 'string'],
+            'id' => ['required'],
+            'amount' => ['required', 'numeric'],
+            'currency' => ['required', 'string'],
+            'status' => ['required', 'string'],
+            'transaction.created' => ['required'],
+
+            // Tap omits the gateway reference for some payment methods, and
+            // omits both references entirely on invoice notifications.
+            'reference' => ['sometimes', 'nullable', 'array'],
+            'reference.gateway' => ['nullable'],
+            'reference.payment' => [Rule::requiredIf(fn () => $this->input('object') !== 'invoice')],
         ];
     }
 }

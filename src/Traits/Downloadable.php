@@ -1,11 +1,12 @@
 <?php
 
-
 namespace Asciisd\Cashier\Traits;
 
-
+use Asciisd\Cashier\Cashier;
 use Dompdf\Dompdf;
+use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 trait Downloadable
@@ -15,7 +16,9 @@ trait Downloadable
      */
     public function download(array $data): Response
     {
-        $filename = $data['product'].'_'.$this->date()->month.'_'.$this->date()->year;
+        $product = $data['product'] ?? 'invoice';
+
+        $filename = $product.'_'.$this->date()->month.'_'.$this->date()->year;
 
         return $this->downloadAs($filename, $data);
     }
@@ -25,6 +28,12 @@ trait Downloadable
      */
     public function downloadAs(string $filename, array $data): Response
     {
+        // The filename ends up in a response header, so anything that could
+        // terminate or escape the header value has to go.
+        $filename = Str::limit(preg_replace('/[^\w\-. ]+/u', '_', $filename), 100, '');
+
+        $filename = trim($filename) !== '' ? $filename : 'invoice';
+
         return new Response($this->pdf($data), 200, [
             'Content-Description' => 'File Transfer',
             'Content-Disposition' => 'attachment; filename="'.$filename.'.pdf"',
@@ -44,21 +53,26 @@ trait Downloadable
         }
 
         $dompdf = new Dompdf;
-        $dompdf->setPaper(config('cashier.paper', 'letter'));
+        $dompdf->setPaper(config('cashier.paper') ?: 'letter');
         $dompdf->loadHtml($this->view($data)->render());
         $dompdf->render();
 
-        return $dompdf->output();
+        return (string) $dompdf->output();
     }
 
     /**
      * Get the View instance for the invoice.
      */
-    public function view(array $data): \Illuminate\Contracts\View\View
+    public function view(array $data): ViewContract
     {
-        return View::make('cashier::pdf_receipt', array_merge($data, [
-            'invoice' => $this,
-            'owner' => $this->owner()
-        ]));
+        $owner = $this->owner();
+
+        // The bundled PDF view reads the application details, so make sure they
+        // are always present even when the caller only passes its own data.
+        return View::make('cashier::pdf_receipt', array_merge(
+            Cashier::invoiceDataFor($owner),
+            $data,
+            ['invoice' => $this, 'owner' => $owner]
+        ));
     }
 }

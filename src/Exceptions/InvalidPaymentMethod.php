@@ -14,7 +14,7 @@ class InvalidPaymentMethod extends Exception
     public static function invalidOwner(PaymentMethod $paymentMethod, Model $owner): static
     {
         return new static(
-            "The payment method `{$paymentMethod->id}` does not belong to this customer `$owner->tap_id`."
+            "The payment method `{$paymentMethod['id']}` does not belong to this customer `{$owner->getAttribute('tap_id')}`."
         );
     }
 }

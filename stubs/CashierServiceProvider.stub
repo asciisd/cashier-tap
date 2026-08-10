@@ -3,12 +3,13 @@
 namespace App\Providers;
 
 use Asciisd\Cashier\Providers\AppServiceProvider as ServiceProvider;
-use Closure;
 
 class CashierServiceProvider extends ServiceProvider
 {
     /**
      * Your application and company details.
+     *
+     * These values are used by the bundled receipt and invoice views.
      */
     protected array $details = [
         'vendor' => 'Your Company',
@@ -18,7 +19,7 @@ class CashierServiceProvider extends ServiceProvider
         'phone' => '555-555-5555',
         'email' => 'email@example.com',
         'url' => 'https://asciisd.com',
-        'primary_color' => '#F04D23'
+        'primary_color' => '#F04D23',
     ];
 
     /**
@@ -32,19 +33,6 @@ class CashierServiceProvider extends ServiceProvider
     protected array $developers = [
         //
     ];
-
-    /**
-     * Indicates if the application will expose an API.
-     */
-    protected bool $usesApi = true;
-
-    /**
-     * Finish configuring Spark for the application.
-     */
-    public function booted(Closure $callback)
-    {
-        //
-    }
 
     /**
      * Register any application services.

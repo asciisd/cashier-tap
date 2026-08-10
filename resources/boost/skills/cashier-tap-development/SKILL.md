@@ -75,7 +75,9 @@ $user->applyCoupon('WELCOME10');          // stored in Tap customer metadata
 
 ## Charges
 
-`charge()` takes the amount in **major units** (`10` = 10 KWD), a Tap source id, and optional Tap payload overrides. It auto-creates the customer, sets the redirect URL from `cashier.redirect_url`, attaches the webhook URL when `TAP_WEBHOOK_SECRET` is set, and then calls `Payment::validate()`.
+`charge()` takes the amount in **major units** (`10` = 10 KWD, and fractions such as `10.5` are kept), a Tap source id, and optional Tap payload overrides. It auto-creates the customer, sets `redirect.url` from `Cashier::redirectUrl()`, generates a UUID `reference.transaction`, attaches `post.url` from `Cashier::webhookUrl()` when `TAP_WEBHOOK_SECRET` is set, and then calls `Payment::validate()`.
+
+Anything in `$options` wins over those defaults, so you can supply your own `reference` (including `reference.idempotent`), `redirect`, `post`, `description` or `metadata`. Only `amount`, `source` and `customer` are always derived from the arguments and the billable model.
 
 Common source ids: `src_kw.knet`, `src_card`, `src_all`.
 
@@ -116,6 +118,8 @@ $payment->status();
 $payment->amount();          // formatted; KWD is formatted with 3 decimals
 $payment->rawAmount();
 $payment->receiptNo();
+$payment->reference();     // reference.invoice / transaction / order, falling back to the charge id
+$payment->currency();
 $payment->last4();
 $payment->paymentMethod();
 $payment->actionUrl();
@@ -174,7 +178,7 @@ To register the routes yourself, call `Cashier::ignoreRoutes()` in a service pro
 
 ## Gotchas
 
-- `Cashier::formatAmount()` expects minor units and multiplies by 100 by default; pass `1000` for KWD. `Payment::amount()` already handles this.
+- `Cashier::formatAmount()` takes **major** units and derives the minor-unit multiplier from the currency, so three decimal currencies (KWD, BHD, OMR, JOD) format correctly without a manual multiplier. Pass a third argument only to override it.
 - `Cashier::findBillable()` looks up `tap_id` on the configured customer model, so that column must be indexed and populated.
-- The receipt view is public: it only requires a `tap_id` query parameter. Do not surface receipt URLs where a guessable id would leak billing data.
+- The receipt route only requires a `tap_id` query parameter so that Tap can redirect guests back to it. An authenticated visitor may only view their own charges, but do not surface receipt URLs where a guessable id would leak billing data.
 - Feature tests hit the Tap sandbox. Keep `TAP_API_KEY` on a `sk_test_` key; `Asciisd\Cashier\Tests\TestCase` refuses to boot otherwise.

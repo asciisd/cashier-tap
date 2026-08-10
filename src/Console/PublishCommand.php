@@ -22,14 +22,14 @@ class PublishCommand extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return void
      */
-    public function handle()
+    public function handle(): int
     {
         $this->call('vendor:publish', [
             '--tag' => 'cashier-assets',
             '--force' => true,
         ]);
+
+        return self::SUCCESS;
     }
 }

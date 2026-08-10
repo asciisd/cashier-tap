@@ -3,13 +3,14 @@
 namespace Asciisd\Cashier\Http\Controllers;
 
 use Asciisd\Cashier\Cashier;
+use Asciisd\Cashier\Contracts\Billable;
 use Asciisd\Cashier\Events\TapChargeHandled;
 use Asciisd\Cashier\Events\WebhookHandled;
 use Asciisd\Cashier\Events\WebhookReceived;
 use Asciisd\Cashier\Http\Middleware\VerifyWebhookSignature;
 use Asciisd\Cashier\Http\Requests\TapWebhookRequest;
 use Asciisd\Cashier\Payment;
-use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,11 +31,9 @@ class WebhookController implements HasMiddleware
     /**
      * Handle a Tap webhook call.
      */
-    public function handleWebhook(TapWebhookRequest $request)
+    public function handleWebhook(TapWebhookRequest $request): Response
     {
-        logger()->info('WebhookController | handleWebhook', request()->all());
-
-        $method = 'handle'.Str::studly($request->input('object'));
+        $method = 'handle'.Str::studly((string) $request->input('object'));
 
         WebhookReceived::dispatch($request);
 
@@ -46,58 +45,78 @@ class WebhookController implements HasMiddleware
             return $response;
         }
 
-        return $this->missingMethod();
+        return $this->missingMethod($request);
+    }
+
+    /**
+     * Handle a charge notification.
+     */
+    protected function handleCharge(TapWebhookRequest $request): Response
+    {
+        TapChargeHandled::dispatch($request);
+
+        $this->notifyIfActionRequired($request);
+
+        return $this->successMethod();
+    }
+
+    /**
+     * Handle an invoice notification.
+     */
+    protected function handleInvoice(TapWebhookRequest $request): Response
+    {
+        return $this->successMethod();
+    }
+
+    /**
+     * Notify the customer when their payment still requires an extra action.
+     */
+    protected function notifyIfActionRequired(TapWebhookRequest $request): void
+    {
+        if (! in_array($request->input('status'), Payment::NEED_MORE_ACTION, true)) {
+            return;
+        }
+
+        if (is_null($notification = config('cashier.payment_notification'))) {
+            return;
+        }
+
+        $user = $this->getUserByTapId($request->input('customer.id'));
+
+        if (is_null($user) || ! method_exists($user, 'notify')) {
+            return;
+        }
+
+        $options = $user instanceof Billable ? $user->tapOptions() : Cashier::tapOptions();
+
+        $user->notify(new $notification(new Payment(
+            Charge::retrieve($request->input('id'), $options)
+        )));
     }
 
     /**
      * Handle calls to missing methods on the controller.
+     *
+     * Tap retries anything it does not get a success for, so unknown object
+     * types are still acknowledged.
      */
-    protected function missingMethod($parameters = [])
+    protected function missingMethod(TapWebhookRequest $request): Response
     {
-        logger('Missing Method', $parameters);
-        return new Response;
-    }
-
-    protected function handleCharge(TapWebhookRequest $request)
-    {
-        TapChargeHandled::dispatch($request);
-        return $this->successMethod();
+        return new Response('Webhook Ignored', 200);
     }
 
     /**
      * Handle successful calls on the controller.
      */
-    protected function successMethod($parameters = [])
+    protected function successMethod(): Response
     {
         return new Response('Webhook Handled', 200);
     }
 
     /**
-     * Handle payment action required for invoice.
-     */
-    protected function handleInvoicePaymentActionRequired(array $payload)
-    {
-        if (is_null($notification = config('cashier.payment_notification'))) {
-            return $this->successMethod();
-        }
-
-        if ($user = $this->getUserByTapId($payload['customer']['id'])) {
-            if (in_array(Notifiable::class, class_uses_recursive($user))) {
-                $payment = new Payment(
-                    Charge::retrieve($payload['id'], $user->tapOptions())
-                );
-
-                $user->notify(new $notification($payment));
-            }
-        }
-
-        return $this->successMethod();
-    }
-
-    /**
      * Get the billable entity instance by Tap ID.
      */
-    protected function getUserByTapId($tapId)
+    protected function getUserByTapId(?string $tapId): ?Model
     {
         return Cashier::findBillable($tapId);
     }
