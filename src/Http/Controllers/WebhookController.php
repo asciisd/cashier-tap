@@ -10,25 +10,21 @@ use Asciisd\Cashier\Http\Middleware\VerifyWebhookSignature;
 use Asciisd\Cashier\Http\Requests\TapWebhookRequest;
 use Asciisd\Cashier\Payment;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Routing\Controller;
+use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 use Tap\Charge;
 
-class WebhookController extends Controller
+class WebhookController implements HasMiddleware
 {
     /**
-     * Create a new WebhookController instance.
-     *
-     * @return void
+     * Get the middleware that should be assigned to the controller.
      */
-    public function __construct()
+    public static function middleware(): array
     {
-        logger()->info('WebhookController | __construct', request()->all());
-
-        if (config('cashier.webhook.secret')) {
-            $this->middleware(VerifyWebhookSignature::class);
-        }
+        return config('cashier.webhook.secret')
+            ? [VerifyWebhookSignature::class]
+            : [];
     }
 
     /**

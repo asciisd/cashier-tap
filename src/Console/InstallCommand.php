@@ -3,6 +3,7 @@
 namespace Asciisd\Cashier\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
 class InstallCommand extends Command
@@ -43,7 +44,7 @@ class InstallCommand extends Command
     }
 
     /**
-     * Register the Cashier service provider in the application configuration file.
+     * Register the Cashier service provider with the application.
      *
      * @return void
      */
@@ -51,22 +52,14 @@ class InstallCommand extends Command
     {
         $namespace = Str::replaceLast('\\', '', $this->laravel->getNamespace());
 
-        $appConfig = file_get_contents(config_path('app.php'));
-
-        if (Str::contains($appConfig, $namespace.'\\Providers\\CashierServiceProvider::class')) {
-            return;
-        }
-
-        file_put_contents(config_path('app.php'), str_replace(
-            "{$namespace}\\Providers\EventServiceProvider::class,".PHP_EOL,
-            "{$namespace}\\Providers\EventServiceProvider::class,".PHP_EOL."        {$namespace}\Providers\CashierServiceProvider::class,".PHP_EOL,
-            $appConfig
-        ));
+        $provider = $namespace.'\Providers\CashierServiceProvider';
 
         file_put_contents(app_path('Providers/CashierServiceProvider.php'), str_replace(
             "namespace App\Providers;",
             "namespace {$namespace}\Providers;",
             file_get_contents(app_path('Providers/CashierServiceProvider.php'))
         ));
+
+        ServiceProvider::addProviderToBootstrapFile($provider);
     }
 }

@@ -10,6 +10,12 @@ almost all of the boilerplate subscription billing code you are dreading writing
 management, Cashier can handle coupons, swapping subscription, subscription "quantities", cancellation grace periods,
 and even generate invoice PDFs.
 
+## Requirements
+
+- PHP 8.3+
+- Laravel 11.x, 12.x, or 13.x
+- `ext-intl`
+
 ## Installation
 
 #### 1- Run composer required command:
@@ -85,8 +91,25 @@ return $payment->actionUrl();
 ```
 
 > After finished the payment you will redirect to [/tap/receipt]()
-you can change that from config file to make your own handler, so please make sure to add this directory to the VerifyCsrfToken $except
-> also if you want to use webhook you should add [tap/webhook]() also to the VerifyCsrfToken $except method
+you can change that from config file to make your own handler.
+
+Both `tap/receipt` and `tap/webhook` must be excluded from CSRF protection. In Laravel 11 and above this is done in
+`bootstrap/app.php`:
+
+```php
+->withMiddleware(function (Middleware $middleware) {
+    $middleware->validateCsrfTokens(except: [
+        'tap/receipt',
+        'tap/webhook',
+    ]);
+})
+```
+
+## AI guidelines
+
+This package ships [Laravel Boost](https://laravel.com/docs/13.x/boost) AI guidelines and a
+`cashier-tap-development` agent skill. If your application uses Boost, run `php artisan boost:install` (or
+`php artisan boost:update --discover`) and they will be picked up automatically.
 
 ## Test cards
 

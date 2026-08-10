@@ -91,7 +91,7 @@ class Cashier
     /**
      * Format the given amount into a displayable currency.
      */
-    public static function formatAmount(int $amount, string $currency = null, int $multiply_by = 100): string
+    public static function formatAmount(int $amount, ?string $currency = null, int $multiply_by = 100): string
     {
         if (static::$formatCurrencyUsing) {
             return call_user_func(static::$formatCurrencyUsing, $amount, $currency);
