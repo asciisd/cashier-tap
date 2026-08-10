@@ -51,7 +51,7 @@ Required: `amount`, `currency`, `customer`, `source`, `redirect`.
 | `src_bh.benefit` / `src_benefitpay` | Benefit (Bahrain). `src_benefitpay` adds QR / app options. |
 | `src_qa.qpay` | NAPS/QPay (Qatar). Redirect required. |
 | `src_omannet` | OmanNet. Redirect required. |
-| `src_eg.fawry` | Fawry (Egypt). Status becomes `IN PROGRESS`; payer completes at a Fawry store. |
+| `src_eg.fawry` | Fawry (Egypt). Status becomes `IN_PROGRESS`; payer completes at a Fawry store. |
 | `src_sa.stcpay` | STC Pay (KSA), by registered phone number. |
 | `src_tabby.installement` | Tabby BNPL. |
 | `src_apple_pay`, `src_google_pay`, `src_samsung_pay` | Wallets. |
@@ -93,10 +93,12 @@ Key fields: `id` (`chg_...`), `object: "charge"`, `status`, `amount`, `currency`
 
 ### Statuses
 
-`INITIATED`, `IN_PROGRESS`, `ABANDONED`, `CANCELLED`, `FAILED`, `DECLINED`, `RESTRICTED`, `CAPTURED`, `VOID`, `TIMEDOUT`, `UNKNOWN`.
+`INITIATED`, `IN_PROGRESS`, `ABANDONED`, `CANCELLED`, `FAILED`, `DECLINED`, `RESTRICTED`, `CAPTURED`, `NOT CAPTURED`, `VOID`, `TIMEDOUT`, `UNKNOWN`.
 
 - `INITIATED` — redirect the payer to `transaction.url`.
+- `IN_PROGRESS` — not terminal. The payer still has to complete out of band (Fawry reference, bank transfer); wait for the webhook. Neither a success nor a failure.
 - `CAPTURED` — money taken. This is the only success state.
+- `NOT CAPTURED` — authorized but never captured. Note the **space**, not an underscore.
 - Everything else is a failure; read `response.code` / `response.message` for the reason.
 
 ### Ids returned for reuse
@@ -110,4 +112,6 @@ Key fields: `id` (`chg_...`), `object: "charge"`, `status`, `amount`, `currency`
 
 - `Payment::SUCCESS_RESPONSE` = `['CAPTURED']`
 - `Payment::NEED_MORE_ACTION` = `['INITIATED']` → throws `PaymentActionRequired`, `actionUrl()` returns `transaction.url`
-- `Payment::FAILED_RESPONSE` = the remaining statuses → throws `PaymentFailure`
+- `Payment::FAILED_RESPONSE` = `['ABANDONED', 'CANCELLED', 'FAILED', 'DECLINED', 'RESTRICTED', 'VOID', 'TIMEDOUT', 'UNKNOWN', 'NOT CAPTURED']` → throws `PaymentFailure`
+
+This is **not** simply "every status that is not `CAPTURED` or `INITIATED`". `IN_PROGRESS` appears in no list, so an `IN_PROGRESS` charge (Fawry and other deferred methods) passes `Payment::validate()` without throwing while `isSucceeded()` and `isFailure()` both return `false`. Treat that combination as pending and settle it from the webhook — do not read a silent `validate()` as payment success.

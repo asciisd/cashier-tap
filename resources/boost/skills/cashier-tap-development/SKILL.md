@@ -27,7 +27,7 @@ For the underlying Tap REST API — raw endpoints, request/response fields, stat
 
 ```dotenv
 TAP_API_KEY=sk_test_xxx
-TAP_WEBHOOK_SECRET=
+TAP_WEBHOOK_SECRET=sk_test_xxx # same value as TAP_API_KEY — Tap signs with the secret API key
 CASHIER_CURRENCY=KWD
 CASHIER_CURRENCY_LOCALE=en
 CASHIER_PATH=tap
@@ -148,7 +148,7 @@ The service provider registers two routes under the `cashier.path` prefix (defau
 | GET    | `/tap/receipt` | `cashier.receipt` |
 | POST   | `/tap/webhook` | `cashier.webhook` |
 
-Set `TAP_WEBHOOK_SECRET` to enable `VerifyWebhookSignature` on the webhook route; without it the webhook is unauthenticated, so it should always be set in production. The webhook controller dispatches events rather than requiring you to subclass it:
+Set `TAP_WEBHOOK_SECRET` **to your `sk_…` secret API key** to enable `VerifyWebhookSignature` on the webhook route; without it the webhook is unauthenticated, so it should always be set in production. It is not a separate credential — any other value makes every genuine webhook fail signature verification and 403. The webhook controller dispatches events rather than requiring you to subclass it:
 
 ```php
 use Asciisd\Cashier\Events\TapChargeHandled;

@@ -80,4 +80,6 @@ A saved `card.id` passed directly as `source.id` is rejected. Omitting the custo
 
 ## Package mapping
 
-`asciisd/tap-php` exposes `Tap\Token` and `Tap\Card` (`Card::all()`, `Card::retrieve()`, `Card::update()`, `Card::delete()`, `Card::verify()`). `cashier-tap` only reads `card_brand` / `card_last_four` columns via `ManagesPaymentMethods`; the token and card lifecycle is not wrapped, so use the SDK classes with `$user->tapOptions()`.
+`asciisd/tap-php` exposes `Tap\Token` and `Tap\Card` (`Card::all()`, `Card::retrieve()`, `Card::delete()`, `Card::verify()`). `cashier-tap` only reads `card_brand` / `card_last_four` columns via `ManagesPaymentMethods`; the token and card lifecycle is not wrapped, so use the SDK classes with `$user->tapOptions()`.
+
+> `Card::update()` exists but is **not implemented**. It delegates to `Customer::updateSource()`, whose body is `throw new NotExistedMethodException` with the real request commented out ([Customer.php:91](vendor/asciisd/tap-php/lib/Customer.php#L91)). To change a saved card, delete it and save a new one.

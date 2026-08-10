@@ -61,7 +61,19 @@ For 3D Secure, `redirect.url` is mandatory.
 
 ### Capturing
 
-There is no capture endpoint on `/v2/authorize`. Capture through the **Charges** API: `source: { "id": "auth_..." }` plus `customer: { "id": "cus_..." }`. `Tap\Authorize::void()` releases the hold; `Tap\Charge::capture()` captures. Capturing more than the outstanding authorized amount returns error `1150`.
+There is no capture endpoint on `/v2/authorize`. Capture through the **Charges** API: `source: { "id": "auth_..." }` plus `customer: { "id": "cus_..." }`. Capturing more than the outstanding authorized amount returns error `1150`.
+
+`asciisd/tap-php` also exposes `capture()` and `void()`, but both are **instance** methods — retrieve the object first. Calling them statically is a fatal error:
+
+```php
+// Release the hold
+$authorize = \Tap\Authorize::retrieve($authorizeId, $user->tapOptions());
+$authorize->void();
+
+// Capture a charge object that supports it
+$charge = \Tap\Charge::retrieve($chargeId, $user->tapOptions());
+$charge->capture();
+```
 
 As with charges, an unpassed customer gets created (`customer.id` in the response) and `save_card: true` yields a `card.id` that must be tokenized before reuse.
 
@@ -86,7 +98,7 @@ Required: `charge_id`, `amount`, `currency`, `reason`.
 | Field | Notes |
 | --- | --- |
 | `charge_id` | `chg_...` from the original charge. |
-| `amount` | ISO decimals: 3 for BHD/KWD/OMR, 2 otherwise. |
+| `amount` | ISO decimals: 3 for BHD/KWD/OMR/JOD, 2 otherwise. |
 | `currency` | Must match the original charge (error `1149`). |
 | `reason` | `duplicate`, `fraudulent`, `requested_by_customer`, or free text. Max 250 chars. |
 | `reference.merchant` | Your reference. |
