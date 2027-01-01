@@ -33,7 +33,9 @@ trait ManagesInvoices
         $currency ??= $this->preferredCurrency();
 
         $defaults = [
-            'due' => now()->getPreciseTimestamp(3),
+            // Tap rejects a due date that is no longer in the future when the
+            // request arrives, so leave room for latency and clock drift.
+            'due' => now()->addMinutes(5)->getPreciseTimestamp(3),
             'expiry' => now()->addDays(10)->getPreciseTimestamp(3),
             'customer' => [
                 'id' => $this->tap_id,
