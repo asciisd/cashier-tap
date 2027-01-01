@@ -33,7 +33,7 @@ In this package, `Tap\*` SDK classes wrap these endpoints and `Cashier::tapOptio
 | Cards | `/v2/card/{customer_id}` | `Tap\Card` | not wrapped |
 | Invoices | `POST/GET/PUT /v2/invoices` | `Tap\Invoice` | `$user->createTapInvoice()` |
 | Intents (POS terminals) | `POST/GET /v2/intent`, `PUT /v2/intent/{id}/cancel` | none | not wrapped |
-| Webhooks | your `post.url` | `Tap\WebhookSignature` | `VerifyWebhookSignature` middleware |
+| Webhooks | your `post.url` | none (do not use `Tap\WebhookSignature`) | `VerifyWebhookSignature` middleware |
 
 ## Non-negotiable rules
 

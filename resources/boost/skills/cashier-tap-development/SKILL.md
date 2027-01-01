@@ -160,7 +160,7 @@ The service provider registers two routes under the `cashier.path` prefix (defau
 | GET    | `/tap/receipt` | `cashier.receipt` |
 | POST   | `/tap/webhook` | `cashier.webhook` |
 
-Set `TAP_WEBHOOK_SECRET` **to your `sk_…` secret API key** to enable `VerifyWebhookSignature` on the webhook route; without it the webhook is unauthenticated, so it should always be set in production. It is not a separate credential — any other value makes every genuine webhook fail signature verification and 403. Even with the right secret, the bundled route rejects **invoice and refund** webhooks, and charges in BHD, OMR or JOD; see `references/webhooks.md` in the `tap-payments-api` skill. `createTapInvoice()` points `post.url` at that route, so pass your own `post` in `$options` if you need invoice notifications. The webhook controller dispatches events rather than requiring you to subclass it:
+Set `TAP_WEBHOOK_SECRET` **to your `sk_…` secret API key** to enable `VerifyWebhookSignature` on the webhook route; without it the webhook is unauthenticated, so it should always be set in production. It is not a separate credential — any other value makes every genuine webhook fail signature verification and 403. Charges, authorizations, refunds and invoices are all verified. The webhook controller dispatches events rather than requiring you to subclass it:
 
 ```php
 use Asciisd\Cashier\Events\TapChargeHandled;
@@ -174,7 +174,7 @@ class RecordTapCharge
 }
 ```
 
-Events: `WebhookReceived` (every call), `WebhookHandled` (after a handled call), `TapChargeHandled` (charge objects), `TapReceiptSeen` (receipt page viewed).
+Events: `WebhookReceived` (every call, and the only one for refunds: check `object`), `WebhookHandled` (after a handled charge or invoice), `TapChargeHandled` (charge objects), `TapReceiptSeen` (receipt page viewed).
 
 Set `CASHIER_PAYMENT_NOTIFICATION` to a notification class to notify users when an invoice needs extra payment verification.
 

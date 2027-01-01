@@ -72,22 +72,15 @@ Use `hash_equals()` rather than `==` to avoid timing attacks.
 
 ## Package mapping
 
-`Tap\WebhookSignature::verifyHeader($payload, $headers, $secret)` reads the `hashstring` header, formats the amount with `number_format($payload['amount'], $currency == 'KWD' ? 3 : 2, '.', '')`, branches on `payload['object'] === 'invoice'` when building the canonical string, and throws `Tap\Exception\SignatureVerificationException` on mismatch.
-
-It approximates the algorithm above rather than implementing it. Known deviations in the bundled `asciisd/tap-php` — check them before trusting it for anything other than charge and authorize webhooks:
-
-- **Comparison is loose `==`, not `hash_equals()`** ([WebhookSignature.php:44](vendor/asciisd/tap-php/lib/WebhookSignature.php#L44)). That is timing-variable, and in PHP 8 two distinct hashes that both match `0e[0-9]+` compare numerically equal, so a `0e…` digest accepts any other `0e…` digest.
-- **Only `KWD` is special-cased for 3 decimals.** BHD, OMR, and JOD webhooks will not verify with it as-is.
-- **`created` is always read from `$payload['transaction']['created']`.** Refunds and invoices carry it at the top level, so `$created` comes out null, the hash mismatches, and the middleware returns 403. Refunds do carry `reference.payment`; invoices do not, and that read is unconditional too. In practice the helper only works for `object: "charge"` and `object: "authorize"`.
-
-If you need invoice or refund webhooks verified, compute the hashstring yourself per the algorithm above instead of calling `verifyHeader()`. Use your own route: the package's `TapWebhookRequest` also requires `transaction.created`, so refund and invoice posts fail validation even with verification off.
+`Asciisd\Cashier\Http\Middleware\VerifyWebhookSignature` implements the algorithm above for charges, authorizations, refunds and invoices, in every currency, and compares with `hash_equals()`. Do not use `Tap\WebhookSignature::verifyHeader()` from `asciisd/tap-php`: it rejects genuine refunds, invoices, and BHD/OMR/JOD charges, and compares with a loose `==`.
 
 **Intent webhooks** have no top-level `amount` or `currency` and Tap documents no hashstring recipe for them. Retrieve the intent, or the charges inside it, from the API before acting. See [intents.md](intents.md).
 
 In `cashier-tap`:
 
-- `Asciisd\Cashier\Http\Middleware\VerifyWebhookSignature` calls `verifyHeader()` and converts failures into a 403 `AccessDeniedHttpException`.
+- `Asciisd\Cashier\Http\Middleware\VerifyWebhookSignature` answers a wrong, missing or uncomputable signature with a 403 `AccessDeniedHttpException`.
 - The middleware is applied to `POST {cashier.path}/webhook` only when `config('cashier.webhook.secret')` (`TAP_WEBHOOK_SECRET`) is set — **always set it in production, to your `sk_…` secret API key**, otherwise the endpoint is unauthenticated. Any other value 403s every webhook.
-- `Asciisd\Cashier\Http\Controllers\WebhookController::handleWebhook()` dispatches `WebhookReceived`, then routes to `handle{StudlyObject}` (so `object: "charge"` → `handleCharge`, which dispatches `TapChargeHandled`), then dispatches `WebhookHandled`. Unknown objects fall through to `missingMethod()`.
+- `Asciisd\Cashier\Http\Controllers\WebhookController::handleWebhook()` dispatches `WebhookReceived`, then routes to `handle{StudlyObject}` (so `object: "charge"` → `handleCharge`, which dispatches `TapChargeHandled`), then dispatches `WebhookHandled`. Objects without a handler, refunds and authorizations included, fall through to `missingMethod()`: they get a 200 and dispatch `WebhookReceived` only.
+- A valid signature proves the payload came from Tap, not that it matches your order. Before fulfilling, compare `amount` and `currency` with your own record, and ignore orders that are no longer pending so a repeated webhook is harmless. Tap's own WooCommerce plugin makes both checks. It does **not** verify the hashstring, so do not copy its webhook handler.
 - Register your own listeners for these events instead of subclassing the controller.
 - The webhook route must be excluded from CSRF protection (`validateCsrfTokens(except: ['tap/webhook'])` in `bootstrap/app.php`).

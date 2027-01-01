@@ -34,13 +34,18 @@ class TapWebhookRequest extends FormRequest
      */
     public function rules(): array
     {
+        // Refunds and invoices carry their creation date at the top level.
+        $created = in_array($this->input('object'), ['invoice', 'refund'], true)
+            ? 'created'
+            : 'transaction.created';
+
         return [
             'object' => ['required', 'string'],
             'id' => ['required'],
             'amount' => ['required', 'numeric'],
             'currency' => ['required', 'string'],
             'status' => ['required', 'string'],
-            'transaction.created' => ['required'],
+            $created => ['required'],
 
             // Tap omits the gateway reference for some payment methods, and
             // omits both references entirely on invoice notifications.

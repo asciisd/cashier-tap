@@ -90,6 +90,13 @@ that receives webhooks.
 notifications no longer require `reference.payment`, and `reference.gateway` is optional
 for payment methods that omit it.
 
+Releases after 4.0.0 also accept refund and invoice notifications: their creation date is read from the
+top-level `created`, where Tap sends it, instead of `transaction.created`. Signatures are
+computed by the package rather than `Tap\WebhookSignature`, which rejected refunds,
+invoices, and charges in BHD, OMR and JOD.
+
+Refunds dispatch `WebhookReceived` only. Listen for it and check `object` to react to them.
+
 ### Receipts are scoped to their owner
 
 `ReceiptController` throws a 403 when an authenticated user opens a receipt belonging to a
