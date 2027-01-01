@@ -79,7 +79,7 @@ $user->applyCoupon('WELCOME10');          // stored in Tap customer metadata
 
 Anything in `$options` wins over those defaults, so you can supply your own `reference` (including `reference.idempotent`), `redirect`, `post`, `description` or `metadata`. Only `amount`, `source` and `customer` are always derived from the arguments and the billable model.
 
-Common source ids: `src_kw.knet`, `src_card`, `src_all`.
+Common source ids: `src_kw.knet`, `src_card`, `src_all`. BNPL: `src_tabby.installement`, `src_tamara`, `src_deema` (KWD only).
 
 ```php
 use Asciisd\Cashier\Exceptions\PaymentActionRequired;
@@ -102,8 +102,16 @@ Both exceptions extend `Asciisd\Cashier\Exceptions\IncompletePayment` and expose
 Refunds:
 
 ```php
-$user->refund($chargeId, ['amount' => 10, 'currency' => 'KWD']);
+$user->refund($chargeId, [
+    'amount' => 10,
+    'currency' => 'KWD',
+    'reason' => 'requested_by_customer',
+]);
 ```
+
+Tap requires `amount`, `currency` and `reason`; the package fills in none of them.
+
+Subscription renewals on a saved card are merchant-initiated charges: you store `card.id`, `customer.id` and `payment_agreement.id` from the first payment, then create a fresh token per renewal. Follow "Recurring and merchant-initiated charges" in the `tap-payments-api` skill's `references/cards-and-tokens.md`.
 
 ## Payments
 
@@ -152,7 +160,7 @@ The service provider registers two routes under the `cashier.path` prefix (defau
 | GET    | `/tap/receipt` | `cashier.receipt` |
 | POST   | `/tap/webhook` | `cashier.webhook` |
 
-Set `TAP_WEBHOOK_SECRET` **to your `sk_…` secret API key** to enable `VerifyWebhookSignature` on the webhook route; without it the webhook is unauthenticated, so it should always be set in production. It is not a separate credential — any other value makes every genuine webhook fail signature verification and 403. The webhook controller dispatches events rather than requiring you to subclass it:
+Set `TAP_WEBHOOK_SECRET` **to your `sk_…` secret API key** to enable `VerifyWebhookSignature` on the webhook route; without it the webhook is unauthenticated, so it should always be set in production. It is not a separate credential — any other value makes every genuine webhook fail signature verification and 403. Even with the right secret, the bundled route rejects **invoice and refund** webhooks, and charges in BHD, OMR or JOD; see `references/webhooks.md` in the `tap-payments-api` skill. `createTapInvoice()` points `post.url` at that route, so pass your own `post` in `$options` if you need invoice notifications. The webhook controller dispatches events rather than requiring you to subclass it:
 
 ```php
 use Asciisd\Cashier\Events\TapChargeHandled;

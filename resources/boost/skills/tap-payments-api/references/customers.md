@@ -41,6 +41,7 @@ Update uses the same body against `PUT /v2/customers/{customer_id}` and still re
 
 - You do not have to pre-create customers. If a charge or authorize request carries inline customer details, Tap creates the customer and returns `customer.id` in the response — persist it.
 - Once you have a `customer.id`, send `customer: { "id": "cus_..." }` alone; the other fields are ignored.
+- List takes `limit`, `page` and `starting_after` (a customer id) in the body.
 - A `customer.id` is required whenever you charge with a token created from a saved card, and whenever you save a card.
 - Errors: `1104` customer id missing, `1105` invalid, `1106` not found, `1107` not matching, `1129` customer id or information required, `1130`–`1139` name/phone/email validation.
 

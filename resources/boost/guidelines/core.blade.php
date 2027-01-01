@@ -57,7 +57,18 @@ try {
 </code-snippet>
 @endverbatim
 
-- Refunds: `$user->refund($chargeId)` returns the raw `Tap\Refund` object.
+- Refunds: `refund()` returns the raw `Tap\Refund` object. Tap requires `amount`, `currency` and `reason`, and the package fills in none of them.
+
+@verbatim
+<code-snippet name="Refunding a charge" lang="php">
+$user->refund($chargeId, [
+    'amount' => 10,
+    'currency' => 'KWD',
+    'reason' => 'requested_by_customer',
+]);
+</code-snippet>
+@endverbatim
+
 - Invoices: `$user->createTapInvoice($amount, $tradingAccount, 'KWD')` creates a hosted Tap invoice; `User::tapInvoices($limit)` lists them.
 - Payment inspection: the `Payment` object wraps `Tap\Charge` and proxies unknown properties to it.
 

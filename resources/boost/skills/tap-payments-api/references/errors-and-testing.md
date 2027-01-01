@@ -71,6 +71,7 @@ Authorize uses the same table plus `001 Authorized` and `601 Void`.
 | --- | --- |
 | 000 | Refunded |
 | 100 | Pending |
+| 101 | Accepted (refund logic v2) |
 | 200 | In Progress |
 | 301 | Canceled |
 | 401 | Failed |
@@ -97,6 +98,10 @@ Flow and amounts: `1109` non-3DS not allowed, `1110`/`1111` redirect URL missing
 
 Authorize: `1112` id missing, `1113` id invalid, `1114` check the authorize status, `1115` not found, `1150` capture exceeds outstanding authorized amount, `1152`/`1153` invalid auto schedule type/time.
 
+Merchant-initiated: `1216` payment agreement id missing.
+
+Intents: `7022` for every invalid-data case; read `description` for the cause.
+
 Charge and refund: `1142`–`1144` charge id missing/invalid/not found, `1145`–`1148` authenticate type and confirmation code, `1156`/`1157` refund reason missing or too long, `1158`–`1160` refund id missing/invalid/not found, `1161` requested refund amount exceeds.
 
 Marketplace: `1164` invalid merchant id, `1165`–`1168` transfer id and amount, `1169` destination and application cannot be combined, `1170` invalid transfer currency, `1171` duplicate destination id, `1172` invalid destination id.
@@ -120,6 +125,16 @@ Test keys start with `sk_test_`. The package's `TestCase` refuses to boot with a
 | Naps/QPay | 4215375500883243 | 12/26 | 944 (OTP 1234) | CAPTURED |
 | Naps/QPay | 4712580028965277 | 12/26 | 878 (OTP 1234) | CAPTURED |
 | Naps/QPay | 5318012475972742 | 10/26 | 944 (OTP 1234) | CAPTURED |
+| Jaywan | 6690109000011008 | 01/39 | 100 | CAPTURED (confirmed) |
+| Jaywan | 6690109000011016 | 01/39 | 100 | CAPTURED |
+| Jaywan | 6690109000011024 | 01/39 | 100 | DECLINED (516) |
+| Jaywan | 6690109000011032 | 01/39 | 100 | DECLINED (516) |
+| Jaywan | 6690109000011057 | 01/39 | 100 | DECLINED, not 3DS enrolled |
+| Jaywan | 6690109000011065 | 01/39 | 100 | DECLINED, not 3DS enrolled |
+
+Tap has confirmed only the first Jaywan card; it lists the other results as still being validated. Jaywan needs AED.
+
+The Naps/QPay expiries above are what Tap still publishes, but they fell in 2026. If those cards fail, check <https://developers.tap.company/reference/testing-cards> for new dates before debugging your code.
 
 On the KNET test page, choose **KNET Test Card [KNET1]** from the bank dropdown.
 

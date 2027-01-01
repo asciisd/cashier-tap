@@ -18,7 +18,7 @@ Required: `due`, `expiry`, `customer`, `order`.
 | Field | Type | Notes |
 | --- | --- | --- |
 | `due` | number | Due date, **milliseconds** since the Unix epoch. |
-| `expiry` | number | Expiry date, milliseconds since the Unix epoch. |
+| `expiry` | number | Expiry date, milliseconds since the Unix epoch. Tap's field descriptions say "seconds", but every example value and response is in milliseconds. |
 | `draft` | bool | Save without issuing. Default `false`. |
 | `description` | string | Shown on the invoice. |
 | `note` | string | Added to the invoice footer. |
@@ -64,6 +64,12 @@ Required: `due`, `expiry`, `customer`, `order`.
   "reference": { "invoice": "INV_00001", "order": "ORD_00001" }
 }
 ```
+
+## List
+
+`POST /v2/invoices/list` body: `period.date.{from,to}` (ms epoch), `reference.invoice[]`, `reference.order[]`, `track[]`, `page` (from 0), `limit` (default 25, max 50), `order_by: "created"`, `order`.
+
+`track` values: `VIEWED`, `DELIVERED`, `NOT_DELIVERED`, `REMINDED`, `CREATED`, `UPDATED`, `PAYMENT_ATTEMPT`, `PAYMENT_FAILED`, `PAID`, `EXPIRED`, `REFUNDED`, `CANCELLED`, `DRAFT`.
 
 ## Response
 
