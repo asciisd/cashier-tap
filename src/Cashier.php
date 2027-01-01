@@ -21,7 +21,7 @@ class Cashier
     /**
      * The Cashier library version.
      */
-    const string VERSION = '3.0.1';
+    const string VERSION = '4.0.2';
 
     /**
      * The Tap API version.
